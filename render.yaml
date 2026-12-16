@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: SITE_URL
-        sync: false
+        value: https://joselasokkk.onrender.com
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
@@ -22,4 +22,10 @@ services:
         sync: false
       - key: MAX_VIDEO_SIZE_MB
         value: "100"
+      - key: MAIL_FROM_NAME
+        value: Josulasok TV
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
 

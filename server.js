@@ -17,6 +17,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const tls = require('tls');
 
 // ==================== 1. LOAD .ENV (OPTIONAL — RENDER USES PROCESS.ENV) ====================
 function loadEnvFile() {
@@ -43,13 +44,22 @@ loadEnvFile();
 
 const CONFIG = {
   PORT: Number(process.env.PORT) || 5179,
-  SITE_URL: (process.env.SITE_URL || '').replace(/\/$/, ''),
+  SITE_URL: (process.env.SITE_URL || (process.env.NODE_ENV === 'production' ? 'https://joselasokkk.onrender.com' : '')).replace(/\/$/, ''),
   SUPABASE_URL: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
   SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY || '',
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
   CLOUDINARY_UPLOAD_PRESET: process.env.CLOUDINARY_UPLOAD_PRESET || '',
-  MAX_VIDEO_SIZE_MB: Number(process.env.MAX_VIDEO_SIZE_MB) || 100
+  MAX_VIDEO_SIZE_MB: Number(process.env.MAX_VIDEO_SIZE_MB) || 100,
+  // Optional Custom Branded Email Sender (completely replaces "Supabase Auth" emails)
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+  MAIL_FROM_NAME: process.env.MAIL_FROM_NAME || 'Josulasok TV',
+  MAIL_FROM_EMAIL: process.env.MAIL_FROM_EMAIL || process.env.SMTP_USER || '',
+  SMTP_HOST: process.env.SMTP_HOST || 'smtp.gmail.com',
+  SMTP_PORT: Number(process.env.SMTP_PORT) || 465,
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || ''
 };
 
 for (const reqKey of ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_UPLOAD_PRESET']) {
@@ -273,12 +283,13 @@ async function sbRest(endpoint, { method = 'GET', body, prefer } = {}) {
   return data;
 }
 
-async function sbAuth(endpoint, { method = 'POST', body, bearer } = {}) {
+async function sbAuth(endpoint, { method = 'POST', body, bearer, useSecret = false } = {}) {
   const headers = {
-    apikey: CONFIG.SUPABASE_PUBLISHABLE_KEY,
+    apikey: useSecret ? CONFIG.SUPABASE_SECRET_KEY : CONFIG.SUPABASE_PUBLISHABLE_KEY,
     'Content-Type': 'application/json'
   };
-  if (bearer) headers.Authorization = `Bearer ${bearer}`;
+  if (useSecret) headers.Authorization = `Bearer ${CONFIG.SUPABASE_SECRET_KEY}`;
+  else if (bearer) headers.Authorization = `Bearer ${bearer}`;
 
   const res = await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/${endpoint}`, {
     method,
@@ -301,6 +312,157 @@ async function sbAuth(endpoint, { method = 'POST', body, bearer } = {}) {
     throw err;
   }
   return data;
+}
+
+// ==================== 5B. BRANDED JOSULASOK TV MAILER (NO SUPABASE AUTH) ====================
+function hasCustomMailer() {
+  return Boolean(
+    (CONFIG.BREVO_API_KEY && CONFIG.MAIL_FROM_EMAIL) ||
+    (CONFIG.RESEND_API_KEY && CONFIG.MAIL_FROM_EMAIL) ||
+    (CONFIG.SMTP_USER && CONFIG.SMTP_PASS)
+  );
+}
+
+function renderBrandedConfirmHtml(siteUrl, tokenHash) {
+  const tplPath = path.join(__dirname, 'email-confirm-template.html');
+  let html = fs.readFileSync(tplPath, 'utf8');
+  html = html
+    .replace(/https:\/\/joselasokkk\.onrender\.com/g, siteUrl)
+    .replace(/\{\{\s*\.SiteURL\s*\}\}/g, siteUrl)
+    .replace(/\{\{\s*\.TokenHash\s*\}\}/g, encodeURIComponent(tokenHash));
+  return html;
+}
+
+function sendViaSmtpTls({ toEmail, subject, html }) {
+  return new Promise((resolve, reject) => {
+    const sock = tls.connect(
+      { host: CONFIG.SMTP_HOST, port: CONFIG.SMTP_PORT, servername: CONFIG.SMTP_HOST },
+      () => {}
+    );
+    sock.setTimeout(15000, () => {
+      sock.destroy();
+      reject(new Error('SMTP connection timed out.'));
+    });
+
+    let buffer = '';
+    const waitReply = () =>
+      new Promise((res, rej) => {
+        const onData = (chunk) => {
+          buffer += chunk.toString('utf8');
+          const lines = buffer.split('\r\n');
+          for (let i = 0; i < lines.length - 1; i++) {
+            if (/^\d{3} /.test(lines[i])) {
+              const reply = lines.slice(0, i + 1).join('\r\n');
+              buffer = lines.slice(i + 1).join('\r\n');
+              sock.off('data', onData);
+              sock.off('error', onErr);
+              res(reply);
+              return;
+            }
+          }
+        };
+        const onErr = (e) => {
+          sock.off('data', onData);
+          rej(e);
+        };
+        sock.on('data', onData);
+        sock.once('error', onErr);
+      });
+
+    const cmd = async (line, expectedPrefix) => {
+      sock.write(line + '\r\n');
+      const rep = await waitReply();
+      if (expectedPrefix && !rep.startsWith(expectedPrefix)) {
+        throw new Error(`SMTP error: ${rep}`);
+      }
+      return rep;
+    };
+
+    (async () => {
+      await waitReply();
+      await cmd('EHLO josulasoktv.local', '250');
+      await cmd('AUTH LOGIN', '334');
+      await cmd(Buffer.from(CONFIG.SMTP_USER).toString('base64'), '334');
+      await cmd(Buffer.from(CONFIG.SMTP_PASS).toString('base64'), '235');
+      await cmd(`MAIL FROM:<${CONFIG.MAIL_FROM_EMAIL}>`, '250');
+      await cmd(`RCPT TO:<${toEmail}>`, '250');
+      await cmd('DATA', '354');
+
+      const mime = [
+        `From: "${CONFIG.MAIL_FROM_NAME}" <${CONFIG.MAIL_FROM_EMAIL}>`,
+        `To: <${toEmail}>`,
+        `Subject: ${subject}`,
+        'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        Buffer.from(html, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n'),
+        '.'
+      ].join('\r\n');
+
+      await cmd(mime, '250');
+      await cmd('QUIT', '221').catch(() => {});
+      sock.end();
+      resolve();
+    })().catch((err) => {
+      sock.destroy();
+      reject(err);
+    });
+  });
+}
+
+async function sendJosulasokConfirmEmail({ toEmail, siteUrl, tokenHash }) {
+  const subject = 'Confirm your Josulasok TV account';
+  const html = renderBrandedConfirmHtml(siteUrl, tokenHash);
+
+  // 1. Brevo HTTP API (recommended for Render Free Tier — works on port 443 + any Gmail)
+  if (CONFIG.BREVO_API_KEY && CONFIG.MAIL_FROM_EMAIL) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': CONFIG.BREVO_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: CONFIG.MAIL_FROM_NAME, email: CONFIG.MAIL_FROM_EMAIL },
+        to: [{ email: toEmail }],
+        subject,
+        htmlContent: html
+      })
+    });
+    if (!r.ok) {
+      const errText = await r.text();
+      throw new Error(`Brevo email failed (${r.status}): ${errText}`);
+    }
+    return;
+  }
+
+  // 2. Resend HTTP API
+  if (CONFIG.RESEND_API_KEY && CONFIG.MAIL_FROM_EMAIL) {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${CONFIG.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: `${CONFIG.MAIL_FROM_NAME} <${CONFIG.MAIL_FROM_EMAIL}>`,
+        to: [toEmail],
+        subject,
+        html
+      })
+    });
+    if (!r.ok) {
+      const errText = await r.text();
+      throw new Error(`Resend email failed (${r.status}): ${errText}`);
+    }
+    return;
+  }
+
+  // 3. Direct TLS SMTP (e.g. Gmail App Password)
+  if (CONFIG.SMTP_USER && CONFIG.SMTP_PASS) {
+    await sendViaSmtpTls({ toEmail, subject, html });
+  }
 }
 
 async function resolveSessionUser(req, res) {
@@ -476,6 +638,39 @@ async function handleApi(req, res, pathname) {
       }
 
       const publicOrigin = getPublicOrigin(req);
+
+      // If custom Josulasok TV mailer is configured, bypass Supabase's default email completely
+      if (hasCustomMailer()) {
+        const linkData = await sbAuth('admin/generate_link', {
+          method: 'POST',
+          useSecret: true,
+          body: {
+            type: 'signup',
+            email: cleanEmail,
+            password: cleanPass,
+            data: { display_name: cleanName },
+            redirect_to: publicOrigin
+          }
+        });
+
+        const tokenHash = linkData?.hashed_token || linkData?.properties?.hashed_token;
+        if (!tokenHash) {
+          throw new Error('Could not generate confirmation link. Please try again.');
+        }
+
+        await sendJosulasokConfirmEmail({
+          toEmail: cleanEmail,
+          siteUrl: publicOrigin,
+          tokenHash
+        });
+
+        return sendJson(res, 200, {
+          signedIn: false,
+          requiresEmailConfirmation: true,
+          message: 'Account created! Check your inbox for your Josulasok TV confirmation email.'
+        });
+      }
+
       const data = await sbAuth(`signup?redirect_to=${encodeURIComponent(publicOrigin)}`, {
         method: 'POST',
         body: {
