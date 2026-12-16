@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Josulasok TV — Watch &amp; Upload Videos</title>
+  <title>Online Videos — Watch &amp; Upload Videos</title>
   <meta name="description" content="Josulasok TV — Stream videos, swipe Shorts, and upload your own content." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <!-- ==================== TOP NAVIGATION BAR ==================== -->
   <header class="topbar">
@@ -18,38 +20,37 @@
       <a href="#home" class="brand-logo" id="brandHomeBtn" aria-label="Josulasok TV Home">
         <span class="brand-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none">
-            <rect x="2" y="4" width="20" height="16" rx="5" fill="#22d35a"/>
-            <path d="M10 8.5L15.8 12L10 15.5V8.5Z" fill="#072212"/>
+            <rect x="2" y="4" width="20" height="16" rx="5" fill="#22d35a" />
+            <path d="M10 8.5L15.8 12L10 15.5V8.5Z" fill="#072212" />
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-name">Josulasok</span><span class="brand-tv-desktop">Tv</span><span class="brand-tv-mobile">TV</span>
+          <span class="brand-name">Online</span><span class="brand-tv-desktop">Videos</span><span
+            class="brand-tv-mobile">TV</span>
         </span>
       </a>
 
       <!-- Center Search Bar (Desktop) -->
       <form class="search-form" id="desktopSearchForm" role="search">
         <span class="search-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="M20 20L16.2 16.2"></path>
           </svg>
         </span>
-        <input
-          type="search"
-          id="searchInput"
-          class="search-input"
-          placeholder="Search videos, shorts, channels..."
-          autocomplete="off"
-        />
-        <button type="button" id="clearSearchBtn" class="search-clear-btn hidden" aria-label="Clear search">&times;</button>
+        <input type="search" id="searchInput" class="search-input" placeholder="Search videos, shorts, channels..."
+          autocomplete="off" />
+        <button type="button" id="clearSearchBtn" class="search-clear-btn hidden"
+          aria-label="Clear search">&times;</button>
       </form>
 
       <!-- Right Controls -->
       <div class="topbar-actions">
         <!-- Mobile Search Icon Toggle -->
         <button type="button" class="icon-btn mobile-only" id="mobileSearchToggle" aria-label="Search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"
+            stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="M20 20L16.2 16.2"></path>
           </svg>
@@ -59,7 +60,8 @@
         <div class="notif-wrapper desktop-only">
           <button type="button" class="icon-btn notif-btn" id="notifBtn" aria-label="Notifications">
             <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+              <path
+                d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
             </svg>
             <span class="notif-dot" id="notifDot"></span>
           </button>
@@ -73,7 +75,8 @@
 
         <!-- User Avatar / Account Menu -->
         <div class="user-menu-wrapper">
-          <button type="button" class="avatar-btn" id="userAvatarBtn" aria-label="Account" title="Sign in or manage channel">
+          <button type="button" class="avatar-btn" id="userAvatarBtn" aria-label="Account"
+            title="Sign in or manage channel">
             <span id="userAvatarInitial">J</span>
           </button>
           <div class="popover user-popover hidden" id="userPopover">
@@ -92,14 +95,16 @@
         <!-- Bright Green Upload Button -->
         <button type="button" class="upload-btn" id="openUploadBtn">
           <span class="upload-icon-desktop" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"
+              stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"></circle>
               <line x1="12" y1="8" x2="12" y2="16"></line>
               <line x1="8" y1="12" x2="16" y2="12"></line>
             </svg>
           </span>
           <span class="upload-icon-mobile" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"
+              stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -113,16 +118,13 @@
     <!-- Collapsible Mobile Search Drawer -->
     <div class="mobile-search-bar hidden" id="mobileSearchBar">
       <form class="mobile-search-form" id="mobileSearchForm" role="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+          stroke-linejoin="round">
           <circle cx="11" cy="11" r="7"></circle>
           <path d="M20 20L16.2 16.2"></path>
         </svg>
-        <input
-          type="search"
-          id="mobileSearchInput"
-          placeholder="Search videos, shorts, channels..."
-          autocomplete="off"
-        />
+        <input type="search" id="mobileSearchInput" placeholder="Search videos, shorts, channels..."
+          autocomplete="off" />
         <button type="button" id="closeMobileSearchBtn" aria-label="Close search">&times;</button>
       </form>
     </div>
@@ -150,7 +152,7 @@
               Shorts
               <span class="shorts-bolt desktop-only" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/>
+                  <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z" />
                 </svg>
               </span>
               <span class="shorts-chevron-mobile mobile-only" aria-hidden="true">&rsaquo;</span>
@@ -197,7 +199,8 @@
     <section id="watchView" class="view-section hidden">
       <div class="watch-nav-bar">
         <button type="button" class="back-btn" id="watchBackBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
@@ -209,13 +212,7 @@
         <!-- Left: Video Player + Details + Comments -->
         <div class="watch-primary">
           <div class="player-shell" id="playerShell">
-            <video
-              id="mainVideoPlayer"
-              class="main-video-player"
-              controls
-              playsinline
-              preload="metadata"
-            ></video>
+            <video id="mainVideoPlayer" class="main-video-player" controls playsinline preload="metadata"></video>
           </div>
 
           <!-- Extra Player Controls Strip -->
@@ -252,13 +249,17 @@
 
             <div class="watch-action-buttons">
               <button type="button" class="action-pill" id="likeVideoBtn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path
+                    d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3">
+                  </path>
                 </svg>
                 <span id="likeVideoCount">0</span>
               </button>
               <button type="button" class="action-pill" id="shareVideoBtn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <circle cx="18" cy="5" r="3"></circle>
                   <circle cx="6" cy="12" r="3"></circle>
                   <circle cx="18" cy="19" r="3"></circle>
@@ -268,7 +269,8 @@
                 <span>Share</span>
               </button>
               <button type="button" class="action-pill danger-pill hidden" id="deleteVideoBtn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
                   <path d="M10 11v6"></path>
@@ -299,14 +301,8 @@
             <form class="comment-form" id="commentForm">
               <div class="comment-avatar" id="commentComposerAvatar">J</div>
               <div class="comment-input-wrap">
-                <input
-                  type="text"
-                  id="commentInput"
-                  class="comment-input"
-                  placeholder="Add a comment..."
-                  maxlength="500"
-                  required
-                />
+                <input type="text" id="commentInput" class="comment-input" placeholder="Add a comment..."
+                  maxlength="500" required />
                 <button type="submit" class="btn-primary-sm" id="postCommentBtn">Comment</button>
               </div>
             </form>
@@ -331,7 +327,8 @@
     <section id="channelView" class="view-section hidden">
       <div class="watch-nav-bar">
         <button type="button" class="back-btn" id="channelBackBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
@@ -365,19 +362,14 @@
   </main>
 
   <!-- ==================== SHORTS VERTICAL REEL PLAYER MODAL ==================== -->
-  <div class="modal-overlay shorts-modal-overlay hidden" id="shortsModal" role="dialog" aria-modal="true" aria-label="Shorts Player">
+  <div class="modal-overlay shorts-modal-overlay hidden" id="shortsModal" role="dialog" aria-modal="true"
+    aria-label="Shorts Player">
     <div class="shorts-player-container">
       <button type="button" class="shorts-close-btn" id="closeShortsModal" aria-label="Close Shorts">&times;</button>
 
       <div class="shorts-stage">
         <div class="shorts-phone-frame">
-          <video
-            id="shortsVideoPlayer"
-            class="shorts-video"
-            playsinline
-            loop
-            controls
-          ></video>
+          <video id="shortsVideoPlayer" class="shorts-video" playsinline loop controls></video>
 
           <div class="shorts-overlay-info">
             <span class="shorts-pill-tag">SHORTS</span>
@@ -388,13 +380,17 @@
           <div class="shorts-side-actions">
             <button type="button" class="shorts-action-btn" id="shortsLikeBtn" aria-label="Like Short">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                <path
+                  d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3">
+                </path>
               </svg>
               <span id="shortsLikeCount">0</span>
             </button>
             <button type="button" class="shorts-action-btn" id="shortsOpenFullBtn" aria-label="Comments & Details">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                <path
+                  d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z">
+                </path>
               </svg>
               <span>Watch</span>
             </button>
@@ -412,9 +408,11 @@
         </div>
 
         <div class="shorts-nav-controls">
-          <button type="button" class="shorts-nav-btn" id="shortsPrevBtn" aria-label="Previous Short" title="Previous (Arrow Up)">&#8593;</button>
+          <button type="button" class="shorts-nav-btn" id="shortsPrevBtn" aria-label="Previous Short"
+            title="Previous (Arrow Up)">&#8593;</button>
           <span class="shorts-counter" id="shortsCounter">1 / 5</span>
-          <button type="button" class="shorts-nav-btn" id="shortsNextBtn" aria-label="Next Short" title="Next (Arrow Down)">&#8595;</button>
+          <button type="button" class="shorts-nav-btn" id="shortsNextBtn" aria-label="Next Short"
+            title="Next (Arrow Down)">&#8595;</button>
         </div>
       </div>
     </div>
@@ -434,7 +432,8 @@
           <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
           <div class="dropzone-placeholder" id="dropzonePlaceholder">
             <div class="dropzone-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -458,7 +457,8 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="videoTitleInput">Video Title *</label>
-            <input type="text" id="videoTitleInput" placeholder="e.g., Easy Sinigang Recipe at Home" maxlength="120" required />
+            <input type="text" id="videoTitleInput" placeholder="e.g., Easy Sinigang Recipe at Home" maxlength="120"
+              required />
           </div>
 
           <div class="form-row-2">
@@ -498,7 +498,8 @@
           </div>
 
           <div class="form-group">
-            <label for="thumbnailFileInput">Custom Thumbnail (optional — auto-generated from video if left blank)</label>
+            <label for="thumbnailFileInput">Custom Thumbnail (optional — auto-generated from video if left
+              blank)</label>
             <div class="thumb-upload-row">
               <input type="file" id="thumbnailFileInput" accept="image/jpeg,image/png,image/webp" />
               <img id="thumbPreviewImg" class="thumb-preview-mini hidden" alt="Thumbnail preview" />
@@ -562,7 +563,8 @@
   </div>
 
   <!-- ==================== EDIT PROFILE MODAL ==================== -->
-  <div class="modal-overlay hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+  <div class="modal-overlay hidden" id="profileModal" role="dialog" aria-modal="true"
+    aria-labelledby="profileModalTitle">
     <div class="modal-card modal-sm">
       <div class="modal-header">
         <h2 id="profileModalTitle">Edit Channel Profile</h2>
@@ -590,5 +592,5 @@
 
   <script src="app.js"></script>
 </body>
-</html>
 
+</html>
