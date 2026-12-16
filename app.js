@@ -423,11 +423,17 @@
       renderNotifications();
     } catch (err) {
       console.error('Error loading videos:', err);
+      const isWrongOrigin =
+        window.location.protocol === 'file:' ||
+        (err.message && err.message.includes('404'));
+      const hint = isWrongOrigin
+        ? 'Run "node server.js" (or double-click start.bat) and open http://localhost:5179 — do not open index.html directly or via Live Server.'
+        : err.message;
       showToast('Could not load videos from server.', 'error');
       dom.videosGrid.innerHTML = `
         <div class="empty-state">
           <h3>Unable to load feed</h3>
-          <p>${escapeHtml(err.message)}</p>
+          <p>${escapeHtml(hint)}</p>
         </div>`;
       dom.shortsGrid.innerHTML = '';
     }

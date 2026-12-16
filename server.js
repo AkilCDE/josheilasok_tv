@@ -18,12 +18,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-// ==================== 1. LOAD PRIVATE .ENV ====================
+// ==================== 1. LOAD .ENV (OPTIONAL — RENDER USES PROCESS.ENV) ====================
 function loadEnvFile() {
   const envPath = path.join(__dirname, '.env');
   if (!fs.existsSync(envPath)) {
-    console.error('[FATAL] Missing .env file. Copy .env.example to .env and fill in credentials.');
-    process.exit(1);
+    return; // On Render / cloud hosts, credentials come directly from Environment Variables
   }
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
   for (const raw of lines) {
@@ -855,8 +854,8 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(CONFIG.PORT, () => {
-  console.log(`Josulasok TV Secure Server running at http://localhost:${CONFIG.PORT}`);
-  console.log('Database & Cloudinary credentials are isolated server-side (.env).');
+server.listen(CONFIG.PORT, '0.0.0.0', () => {
+  console.log(`Josulasok TV Secure Server running on http://0.0.0.0:${CONFIG.PORT}`);
+  console.log('Database & Cloudinary credentials are isolated server-side.');
 });
 
