@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Josulasok TV — Watch &amp; Upload Videos</title>
+  <meta name="description" content="Josulasok TV — Stream videos, swipe Shorts, and upload your own content." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <!-- Brand Logo (Desktop: Josulasok + green Tv | Mobile: Josulasok + green TV pill) -->
+      <a href="#home" class="brand-logo" id="brandHomeBtn" aria-label="Josulasok TV Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="4" width="20" height="16" rx="5" fill="#22d35a"/>
+            <path d="M10 8.5L15.8 12L10 15.5V8.5Z" fill="#072212"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Josulasok</span><span class="brand-tv-desktop">Tv</span><span class="brand-tv-mobile">TV</span>
+        </span>
+      </a>
+
+      <!-- Center Search Bar (Desktop) -->
+      <form class="search-form" id="desktopSearchForm" role="search">
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20L16.2 16.2"></path>
+          </svg>
+        </span>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search videos, shorts, channels..."
+          autocomplete="off"
+        />
+        <button type="button" id="clearSearchBtn" class="search-clear-btn hidden" aria-label="Clear search">&times;</button>
+      </form>
+
+      <!-- Right Controls -->
+      <div class="topbar-actions">
+        <!-- Mobile Search Icon Toggle -->
+        <button type="button" class="icon-btn mobile-only" id="mobileSearchToggle" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20L16.2 16.2"></path>
+          </svg>
+        </button>
+
+        <!-- Notifications Bell (Desktop) -->
+        <div class="notif-wrapper desktop-only">
+          <button type="button" class="icon-btn notif-btn" id="notifBtn" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+            </svg>
+            <span class="notif-dot" id="notifDot"></span>
+          </button>
+          <div class="popover hidden" id="notifPopover">
+            <div class="popover-header">
+              <span>Latest on Josulasok TV</span>
+            </div>
+            <div class="popover-body" id="notifList"></div>
+          </div>
+        </div>
+
+        <!-- User Avatar / Account Menu -->
+        <div class="user-menu-wrapper">
+          <button type="button" class="avatar-btn" id="userAvatarBtn" aria-label="Account" title="Sign in or manage channel">
+            <span id="userAvatarInitial">J</span>
+          </button>
+          <div class="popover user-popover hidden" id="userPopover">
+            <div class="user-popover-head" id="userPopoverHead">
+              <div class="user-popover-avatar" id="userPopoverAvatar">J</div>
+              <div class="user-popover-info">
+                <strong id="userPopoverName">Guest Viewer</strong>
+                <span id="userPopoverEmail">Sign in to upload &amp; comment</span>
+              </div>
+            </div>
+            <div class="popover-divider"></div>
+            <div class="popover-menu" id="userPopoverMenu"></div>
+          </div>
+        </div>
+
+        <!-- Bright Green Upload Button -->
+        <button type="button" class="upload-btn" id="openUploadBtn">
+          <span class="upload-icon-desktop" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="8" x2="12" y2="16"></line>
+              <line x1="8" y1="12" x2="16" y2="12"></line>
+            </svg>
+          </span>
+          <span class="upload-icon-mobile" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </span>
+          <span>Upload</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Mobile Search Drawer -->
+    <div class="mobile-search-bar hidden" id="mobileSearchBar">
+      <form class="mobile-search-form" id="mobileSearchForm" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20L16.2 16.2"></path>
+        </svg>
+        <input
+          type="search"
+          id="mobileSearchInput"
+          placeholder="Search videos, shorts, channels..."
+          autocomplete="off"
+        />
+        <button type="button" id="closeMobileSearchBtn" aria-label="Close search">&times;</button>
+      </form>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="main-container">
+
+    <!-- Active Search / Category Banner (shown when filtering) -->
+    <div class="filter-banner hidden" id="filterBanner">
+      <div class="filter-banner-text">
+        <span id="filterBannerLabel">Showing results</span>
+      </div>
+      <button type="button" class="btn-ghost-sm" id="resetFilterBtn">Clear filter</button>
+    </div>
+
+    <!-- ==================== VIEW 1: HOME FEED ==================== -->
+    <section id="homeView" class="view-section">
+
+      <!-- SHORTS SECTION -->
+      <section class="content-section shorts-section" id="shortsSection">
+        <div class="section-header">
+          <button type="button" class="section-title-btn" id="shortsHeadingBtn">
+            <h2 class="section-title">
+              Shorts
+              <span class="shorts-bolt desktop-only" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/>
+                </svg>
+              </span>
+              <span class="shorts-chevron-mobile mobile-only" aria-hidden="true">&rsaquo;</span>
+            </h2>
+          </button>
+          <button type="button" class="see-all-btn desktop-only" id="seeAllShortsBtn">
+            See all <span aria-hidden="true">&rsaquo;</span>
+          </button>
+        </div>
+
+        <div class="shorts-grid" id="shortsGrid" aria-live="polite">
+          <!-- Populated dynamically from Supabase -->
+        </div>
+      </section>
+
+      <div class="section-divider"></div>
+
+      <!-- RECOMMENDED SECTION -->
+      <section class="content-section recommended-section" id="recommendedSection">
+        <div class="section-header recommended-header">
+          <h2 class="section-title">
+            <span class="desktop-only">Recommended for you</span>
+            <span class="mobile-only">Recommended</span>
+          </h2>
+          <div class="category-chips" id="categoryChips" role="tablist" aria-label="Filter by category">
+            <button type="button" class="chip active" data-category="All">All</button>
+            <button type="button" class="chip" data-category="Food">Food</button>
+            <button type="button" class="chip" data-category="Travel">Travel</button>
+            <button type="button" class="chip" data-category="Tech">Tech</button>
+            <button type="button" class="chip" data-category="Gaming">Gaming</button>
+            <button type="button" class="chip" data-category="Education">Education</button>
+            <button type="button" class="chip" data-category="Music">Music</button>
+            <button type="button" class="chip" data-category="Creator">Creator</button>
+          </div>
+        </div>
+
+        <div class="videos-grid" id="videosGrid" aria-live="polite">
+          <!-- Populated dynamically from Supabase -->
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 2: WATCH VIDEO PAGE ==================== -->
+    <section id="watchView" class="view-section hidden">
+      <div class="watch-nav-bar">
+        <button type="button" class="back-btn" id="watchBackBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Back to Home</span>
+        </button>
+      </div>
+
+      <div class="watch-layout" id="watchLayout">
+        <!-- Left: Video Player + Details + Comments -->
+        <div class="watch-primary">
+          <div class="player-shell" id="playerShell">
+            <video
+              id="mainVideoPlayer"
+              class="main-video-player"
+              controls
+              playsinline
+              preload="metadata"
+            ></video>
+          </div>
+
+          <!-- Extra Player Controls Strip -->
+          <div class="player-toolbar">
+            <div class="toolbar-group">
+              <label for="playbackRateSelect" class="toolbar-label">Speed</label>
+              <select id="playbackRateSelect" class="toolbar-select">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <button type="button" class="toolbar-btn desktop-only" id="theaterModeBtn">Theater Mode</button>
+              <button type="button" class="toolbar-btn" id="pipModeBtn">PiP</button>
+            </div>
+          </div>
+
+          <h1 class="watch-title" id="watchTitle">Loading video...</h1>
+
+          <!-- Channel & Action Buttons -->
+          <div class="watch-meta-row">
+            <div class="channel-info-block">
+              <div class="channel-avatar" id="watchChannelAvatar">J</div>
+              <div class="channel-text">
+                <div class="channel-name" id="watchChannelName">Josulasok TV</div>
+                <div class="channel-subs" id="watchChannelMeta">Creator Channel</div>
+              </div>
+              <button type="button" class="subscribe-btn" id="subscribeBtn">Subscribe</button>
+            </div>
+
+            <div class="watch-action-buttons">
+              <button type="button" class="action-pill" id="likeVideoBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                </svg>
+                <span id="likeVideoCount">0</span>
+              </button>
+              <button type="button" class="action-pill" id="shareVideoBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="18" cy="5" r="3"></circle>
+                  <circle cx="6" cy="12" r="3"></circle>
+                  <circle cx="18" cy="19" r="3"></circle>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                </svg>
+                <span>Share</span>
+              </button>
+              <button type="button" class="action-pill danger-pill hidden" id="deleteVideoBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                </svg>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Description Box -->
+          <div class="description-box">
+            <div class="description-stats">
+              <span id="watchViewsCount">0 views</span>
+              <span>&bull;</span>
+              <span id="watchUploadDate">Just now</span>
+              <span class="category-pill" id="watchCategory">General</span>
+            </div>
+            <p class="description-text" id="watchDescription"></p>
+          </div>
+
+          <!-- Comments Section -->
+          <div class="comments-section">
+            <h3 class="comments-heading">
+              Comments <span class="comments-count" id="commentsCount">0</span>
+            </h3>
+
+            <form class="comment-form" id="commentForm">
+              <div class="comment-avatar" id="commentComposerAvatar">J</div>
+              <div class="comment-input-wrap">
+                <input
+                  type="text"
+                  id="commentInput"
+                  class="comment-input"
+                  placeholder="Add a comment..."
+                  maxlength="500"
+                  required
+                />
+                <button type="submit" class="btn-primary-sm" id="postCommentBtn">Comment</button>
+              </div>
+            </form>
+
+            <div class="comments-list" id="commentsList">
+              <!-- Populated from Supabase -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Up Next / Related Videos -->
+        <aside class="watch-sidebar">
+          <h3 class="sidebar-title">Up next</h3>
+          <div class="up-next-list" id="upNextList">
+            <!-- Populated dynamically -->
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MY CHANNEL / STUDIO ==================== -->
+    <section id="channelView" class="view-section hidden">
+      <div class="watch-nav-bar">
+        <button type="button" class="back-btn" id="channelBackBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Back to Home</span>
+        </button>
+      </div>
+
+      <div class="channel-hero">
+        <div class="channel-hero-left">
+          <div class="channel-hero-avatar" id="channelHeroAvatar">J</div>
+          <div>
+            <h1 class="channel-hero-name" id="channelHeroName">Your Channel</h1>
+            <p class="channel-hero-meta" id="channelHeroMeta">@username &bull; 0 videos &bull; 0 total views</p>
+            <p class="channel-hero-bio" id="channelHeroBio"></p>
+          </div>
+        </div>
+        <div class="channel-hero-actions">
+          <button type="button" class="btn-secondary" id="editProfileBtn">Edit Profile</button>
+          <button type="button" class="btn-primary" id="channelUploadBtn">+ Upload Video</button>
+        </div>
+      </div>
+
+      <div class="channel-tabs">
+        <button type="button" class="channel-tab active" data-tab="uploads">My Videos</button>
+        <button type="button" class="channel-tab" data-tab="shorts">My Shorts</button>
+        <button type="button" class="channel-tab" data-tab="liked">Liked Videos</button>
+      </div>
+
+      <div class="videos-grid" id="channelVideosGrid"></div>
+    </section>
+  </main>
+
+  <!-- ==================== SHORTS VERTICAL REEL PLAYER MODAL ==================== -->
+  <div class="modal-overlay shorts-modal-overlay hidden" id="shortsModal" role="dialog" aria-modal="true" aria-label="Shorts Player">
+    <div class="shorts-player-container">
+      <button type="button" class="shorts-close-btn" id="closeShortsModal" aria-label="Close Shorts">&times;</button>
+
+      <div class="shorts-stage">
+        <div class="shorts-phone-frame">
+          <video
+            id="shortsVideoPlayer"
+            class="shorts-video"
+            playsinline
+            loop
+            controls
+          ></video>
+
+          <div class="shorts-overlay-info">
+            <span class="shorts-pill-tag">SHORTS</span>
+            <h3 id="shortsPlayerTitle">Short Title</h3>
+            <p id="shortsPlayerMeta">Josulasok TV &bull; 0 views</p>
+          </div>
+
+          <div class="shorts-side-actions">
+            <button type="button" class="shorts-action-btn" id="shortsLikeBtn" aria-label="Like Short">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+              </svg>
+              <span id="shortsLikeCount">0</span>
+            </button>
+            <button type="button" class="shorts-action-btn" id="shortsOpenFullBtn" aria-label="Comments & Details">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+              </svg>
+              <span>Watch</span>
+            </button>
+            <button type="button" class="shorts-action-btn" id="shortsShareBtn" aria-label="Share Short">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+              </svg>
+              <span>Share</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="shorts-nav-controls">
+          <button type="button" class="shorts-nav-btn" id="shortsPrevBtn" aria-label="Previous Short" title="Previous (Arrow Up)">&#8593;</button>
+          <span class="shorts-counter" id="shortsCounter">1 / 5</span>
+          <button type="button" class="shorts-nav-btn" id="shortsNextBtn" aria-label="Next Short" title="Next (Arrow Down)">&#8595;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== UPLOAD VIDEO MODAL ==================== -->
+  <div class="modal-overlay hidden" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="uploadModalTitle">Upload Video to Josulasok TV</h2>
+        <button type="button" class="modal-close-btn" id="closeUploadModal" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="uploadForm" class="modal-body">
+        <!-- Dropzone -->
+        <div class="upload-dropzone" id="videoDropzone">
+          <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
+          <div class="dropzone-placeholder" id="dropzonePlaceholder">
+            <div class="dropzone-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-title">Drag &amp; drop a video file here</p>
+            <p class="dropzone-sub">MP4, WebM, MOV up to 100MB &bull; Stored in Cloudinary</p>
+            <button type="button" class="btn-primary-sm" id="selectVideoBtn">Select Video File</button>
+          </div>
+
+          <div class="dropzone-preview hidden" id="dropzonePreview">
+            <video id="uploadPreviewVideo" muted controls playsinline></video>
+            <div class="preview-meta">
+              <strong id="selectedFileName">video.mp4</strong>
+              <span id="selectedFileStats">0 MB &bull; 00:00</span>
+              <button type="button" class="btn-ghost-sm" id="changeVideoBtn">Change file</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="videoTitleInput">Video Title *</label>
+            <input type="text" id="videoTitleInput" placeholder="e.g., Easy Sinigang Recipe at Home" maxlength="120" required />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="videoCategorySelect">Category</label>
+              <select id="videoCategorySelect">
+                <option value="General">General</option>
+                <option value="Food">Food</option>
+                <option value="Travel">Travel</option>
+                <option value="Tech">Tech</option>
+                <option value="Gaming">Gaming</option>
+                <option value="Education">Education</option>
+                <option value="Music">Music</option>
+                <option value="DIY">DIY</option>
+                <option value="Creator">Creator</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Format</label>
+              <div class="format-toggle">
+                <label class="toggle-option">
+                  <input type="radio" name="videoFormat" value="video" checked />
+                  <span>Standard Video</span>
+                </label>
+                <label class="toggle-option">
+                  <input type="radio" name="videoFormat" value="short" />
+                  <span>Short &#9889;</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="videoDescInput">Description</label>
+            <textarea id="videoDescInput" rows="3" placeholder="Tell viewers about your video..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="thumbnailFileInput">Custom Thumbnail (optional — auto-generated from video if left blank)</label>
+            <div class="thumb-upload-row">
+              <input type="file" id="thumbnailFileInput" accept="image/jpeg,image/png,image/webp" />
+              <img id="thumbPreviewImg" class="thumb-preview-mini hidden" alt="Thumbnail preview" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Progress Bar -->
+        <div class="upload-progress-box hidden" id="uploadProgressBox">
+          <div class="progress-text-row">
+            <span id="uploadStatusLabel">Uploading to Cloudinary...</span>
+            <strong id="uploadPercentLabel">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="uploadProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelUploadBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="submitUploadBtn">Publish Video</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== AUTH MODAL (SIGN IN / SIGN UP) ==================== -->
+  <div class="modal-overlay hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Welcome to Josulasok TV</h2>
+        <button type="button" class="modal-close-btn" id="closeAuthModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-mode="signin">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-mode="signup">Create Account</button>
+      </div>
+
+      <form id="authForm" class="modal-body">
+        <div class="form-group hidden" id="authNameGroup">
+          <label for="authDisplayName">Channel / Display Name</label>
+          <input type="text" id="authDisplayName" placeholder="e.g., Juan Dela Cruz" maxlength="50" />
+        </div>
+
+        <div class="form-group">
+          <label for="authEmail">Email Address</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" placeholder="Minimum 6 characters" minlength="6" required />
+        </div>
+
+        <div class="auth-feedback hidden" id="authFeedback"></div>
+
+        <button type="submit" class="btn-primary btn-full" id="authSubmitBtn">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== EDIT PROFILE MODAL ==================== -->
+  <div class="modal-overlay hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="profileModalTitle">Edit Channel Profile</h2>
+        <button type="button" class="modal-close-btn" id="closeProfileModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="profileForm" class="modal-body">
+        <div class="form-group">
+          <label for="profileDisplayName">Channel Name</label>
+          <input type="text" id="profileDisplayName" maxlength="50" required />
+        </div>
+        <div class="form-group">
+          <label for="profileBio">Channel Bio</label>
+          <textarea id="profileBio" rows="3" maxlength="250" placeholder="Describe your channel..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="cancelProfileBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="saveProfileBtn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
