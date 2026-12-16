@@ -9,8 +9,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
 </head>
 <body>
   <!-- ==================== TOP NAVIGATION BAR ==================== -->
@@ -164,7 +162,7 @@
         </div>
 
         <div class="shorts-grid" id="shortsGrid" aria-live="polite">
-          <!-- Populated dynamically from Supabase -->
+          <!-- Populated dynamically -->
         </div>
       </section>
 
@@ -190,7 +188,7 @@
         </div>
 
         <div class="videos-grid" id="videosGrid" aria-live="polite">
-          <!-- Populated dynamically from Supabase -->
+          <!-- Populated dynamically -->
         </div>
       </section>
     </section>
@@ -314,7 +312,7 @@
             </form>
 
             <div class="comments-list" id="commentsList">
-              <!-- Populated from Supabase -->
+              <!-- Populated dynamically -->
             </div>
           </div>
         </div>
@@ -443,7 +441,7 @@
               </svg>
             </div>
             <p class="dropzone-title">Drag &amp; drop a video file here</p>
-            <p class="dropzone-sub">MP4, WebM, MOV up to 100MB &bull; Stored in Cloudinary</p>
+            <p class="dropzone-sub">MP4, WebM, MOV up to 100MB &bull; Fast secure cloud streaming</p>
             <button type="button" class="btn-primary-sm" id="selectVideoBtn">Select Video File</button>
           </div>
 
@@ -511,7 +509,7 @@
         <!-- Upload Progress Bar -->
         <div class="upload-progress-box hidden" id="uploadProgressBox">
           <div class="progress-text-row">
-            <span id="uploadStatusLabel">Uploading to Cloudinary...</span>
+            <span id="uploadStatusLabel">Uploading video securely...</span>
             <strong id="uploadPercentLabel">0%</strong>
           </div>
           <div class="progress-track">

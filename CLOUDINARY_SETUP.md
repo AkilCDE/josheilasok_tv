@@ -1,64 +1,50 @@
-# Cloudinary & Supabase Setup Guide for Josulasok TV
+# Josulasok TV — Secure Setup Guide (Cloudinary + Locked-Down Supabase)
 
-Your project is already pre-configured in [`config.js`](config.js) with your Cloudinary cloud name (`bcjwnfam`), unsigned upload preset (`jusulasoktv`), and Supabase project URL + publishable key.
+## How Your Security Architecture Works
 
----
+Even if a visitor opens **DevTools (Inspect / View Source / Network tab)**, they will **never** see:
+- Your Supabase URL (`klmcgywssbfzjueqkecj.supabase.co`)
+- Your Supabase keys or Postgres password
+- Your Cloudinary cloud name (`bcjwnfam`) or upload preset (`jusulasoktv`)
+- Your users' auth JWTs (stored in `HttpOnly; SameSite=Lax` cookies invisible to browser JavaScript)
 
-## Step-by-Step Cloudinary Setup (Connecting Videos & Thumbnails)
-
-### Step 1: Create or Log In to Cloudinary
-1. Go to [https://cloudinary.com](https://cloudinary.com) and sign in (or create a free account).
-2. Open your **Dashboard** (or **Programmable Media → Dashboard**).
-3. Copy your **Cloud Name** — yours is currently set to:
-   - **Cloud Name:** `bcjwnfam`
-
-### Step 2: Create an Unsigned Upload Preset
-Because this project uses pure HTML, CSS, and JavaScript on the client side, Cloudinary requires an **Unsigned Upload Preset** so users can upload videos directly from the browser without exposing your Cloudinary API Secret.
-
-1. Click the **Settings (gear icon)** at the bottom-left of the Cloudinary console.
-2. Go to **Upload** (under *Product Environment Settings*) → scroll to **Upload presets**.
-3. Click **Add upload preset**.
-4. Configure these settings:
-   - **Upload preset name:** `jusulasoktv` *(must match `CLOUDINARY_UPLOAD_PRESET` in `config.js`)*
-   - **Signing Mode:** **Unsigned** *(critical! Signed mode will fail from browser JS)*
-   - **Folder (optional):** `josulasok_tv` *(the app also organizes uploads into `josulasok_tv/videos` and `josulasok_tv/thumbnails`)*
-   - **Allowed formats (optional):** leave blank for all, or restrict to `mp4,webm,mov,jpg,jpeg,png,webp`
-5. Click **Save**.
-
-### Step 3: Verify Video Upload Limits & Delivery Settings
-1. On Cloudinary's free tier, single unsigned video uploads support up to **100 MB** (`MAX_VIDEO_SIZE_MB: 100` in `config.js`).
-2. Under **Settings → Security**, make sure **Restricted media types** does *not* block `Video` or `Image` delivery.
-3. No extra CORS setup is needed — Cloudinary's `https://api.cloudinary.com/v1_1/<cloud_name>/video/upload` endpoint natively accepts browser `POST` uploads with `FormData`.
-
-### Step 4: Connect Cloudinary to Your Project
-Everything is wired up in two places:
-1. **[`config.js`](config.js)** holds your public settings:
-   ```js
-   window.APP_CONFIG = {
-     APP_NAME: 'Josulasok TV',
-     SUPABASE_URL: 'https://klmcgywssbfzjueqkecj.supabase.co',
-     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_AnscuiutYt2p4FW3mhHCGw_iRH5r9Wj',
-     CLOUDINARY_CLOUD_NAME: 'bcjwnfam',
-     CLOUDINARY_UPLOAD_PRESET: 'jusulasoktv',
-     MAX_VIDEO_SIZE_MB: 100
-   };
-   ```
-2. **[`app.js`](app.js)** sends uploaded videos to:
-   - Video endpoint: `https://api.cloudinary.com/v1_1/bcjwnfam/video/upload`
-   - Thumbnail endpoint (if user uploads a custom thumbnail): `https://api.cloudinary.com/v1_1/bcjwnfam/image/upload`
-   - Auto-thumbnail: if the user doesn't pick a custom thumbnail, the app automatically generates a `.jpg` frame from the uploaded Cloudinary video URL (`/video/upload/so_1,f_jpg,q_auto,w_800/...jpg`).
-   - Once Cloudinary returns `secure_url`, `public_id`, and `duration`, `app.js` saves the video record into your Supabase `videos` table.
+All browser traffic talks **only** to your own server (`server.js`) at `/api/*`. In addition, your Supabase Postgres database is **locked down** (`REVOKE ALL` from `anon` and `authenticated`, plus forced RLS), so direct public queries against Supabase are rejected (`401 permission denied`).
 
 ---
 
-## Optional Supabase Auth Tip (Instant Sign-Up)
-Right now, your Supabase project has **Confirm Email** enabled (`mailer_autoconfirm: false`).
-- With Confirm Email **ON**: new users receive a confirmation email before signing in.
-- If you want users to sign up and upload **immediately without email verification**:
-  1. Open your Supabase Dashboard → **Authentication → Providers → Email**.
-  2. Turn **Confirm email** OFF and click **Save**.
+## How to Run the Secure App
 
-## Security Reminder
-- Never place `SUPABASE_SECRET_KEY`, your Postgres database password, or your Cloudinary `API Secret` in `config.js` or any browser-loaded `.js` file.
-- Because you shared your `SUPABASE_SECRET_KEY` and database password in chat, consider rotating them later in **Supabase Dashboard → Project Settings → API / Database** for best security hygiene.
+From `c:\josheilasok_tv`, run:
 
+```powershell
+node server.js
+```
+
+Then open [http://localhost:5179](http://localhost:5179) in your browser.
+*(No `npm install` or external frameworks required — pure HTML, CSS, and Node.js JavaScript.)*
+
+---
+
+## Step-by-Step Cloudinary Setup (Private Server-Side `.env`)
+
+1. **Create / Log In to Cloudinary**
+   - Go to [https://cloudinary.com](https://cloudinary.com) and open **Programmable Media → Dashboard**.
+   - Note your **Cloud Name** (`bcjwnfam`).
+2. **Create an Upload Preset**
+   - Click **Settings (gear icon)** → **Upload** → **Upload presets** → **Add upload preset**.
+   - **Upload preset name:** `jusulasoktv`
+   - **Signing Mode:** `Unsigned`
+   - Click **Save**.
+3. **Configure Private `.env` (Never Sent to the Browser)**
+   - Your credentials live strictly inside `.env` (git-ignored via `.gitignore` and explicitly blocked from HTTP access by `server.js`):
+     ```env
+     PORT=5179
+     SUPABASE_URL=https://klmcgywssbfzjueqkecj.supabase.co
+     SUPABASE_PUBLISHABLE_KEY=...
+     SUPABASE_SECRET_KEY=...
+     CLOUDINARY_CLOUD_NAME=bcjwnfam
+     CLOUDINARY_UPLOAD_PRESET=jusulasoktv
+     MAX_VIDEO_SIZE_MB=100
+     ```
+4. **Rotate Shared Keys (Recommended Best Practice)**
+   - If you ever shared your `SUPABASE_SECRET_KEY` or Postgres database password in chat or screenshots, rotate them in **Supabase Dashboard → Project Settings → API / Database**, then paste the new secret into `.env` and restart `node server.js`.

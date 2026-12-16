@@ -1,16 +1,32 @@
 /* ============================================================
-   Josulasok TV — Application Logic (Vanilla HTML/CSS/JS)
-   Supabase (Auth + Postgres) + Cloudinary (Video & Thumbnail Storage)
+   Josulasok TV — Frontend Client (Pure Vanilla JavaScript)
+   Zero database URLs, zero API keys, zero storage secrets in browser.
+   All operations go through same-origin /api/* with HttpOnly cookies.
    ============================================================ */
 
 (() => {
   'use strict';
 
-  const cfg = window.APP_CONFIG;
-  const supabaseClient = window.supabase.createClient(
-    cfg.SUPABASE_URL,
-    cfg.SUPABASE_PUBLISHABLE_KEY
-  );
+  const MAX_VIDEO_SIZE_MB = 100;
+
+  // ==================== SECURE API CLIENT ====================
+  async function apiRequest(path, { method = 'GET', body } = {}) {
+    const headers = { 'X-Requested-With': 'JosulasokTV' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    const res = await fetch(path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
 
   // ==================== STATE ====================
   const state = {
@@ -241,99 +257,28 @@
     }, 3600);
   }
 
-  function deriveCloudinaryThumbnail(videoUrl) {
-    if (!videoUrl) return '';
-    // Transform Cloudinary video URL into a crisp JPG thumbnail captured at 1s
-    if (videoUrl.includes('res.cloudinary.com') && videoUrl.includes('/video/upload/')) {
-      return videoUrl
-        .replace('/video/upload/', '/video/upload/so_1,f_jpg,q_auto,w_800/')
-        .replace(/\.(mp4|webm|mov|mkv|avi)(\?.*)?$/i, '.jpg');
-    }
-    return 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=800&q=80';
-  }
-
   // ==================== AUTH & PROFILE ====================
-  async function initAuth() {
-    const { data } = await supabaseClient.auth.getSession();
-    await handleSessionChange(data?.session || null);
-
-    supabaseClient.auth.onAuthStateChange(async (_event, session) => {
-      await handleSessionChange(session);
-    });
-  }
-
-  async function handleSessionChange(session) {
-    state.user = session?.user || null;
-
-    if (state.user) {
-      await loadUserProfile();
-      await loadUserInteractions();
-    } else {
+  async function loadSession() {
+    try {
+      const data = await apiRequest('/api/auth/me');
+      state.user = data.user || null;
+      state.profile = data.profile || null;
+      state.likedVideoIds = new Set(data.likedVideoIds || []);
+      state.subscribedChannels = new Set(data.subscribedChannels || []);
+    } catch (_e) {
+      state.user = null;
       state.profile = null;
       state.likedVideoIds.clear();
       state.subscribedChannels.clear();
     }
 
     renderUserUI();
-
-    if (state.currentWatchVideo) {
-      updateWatchActionStates();
-    }
-  }
-
-  async function loadUserProfile() {
-    if (!state.user) return;
-    const { data, error } = await supabaseClient
-      .from('profiles')
-      .select('*')
-      .eq('id', state.user.id)
-      .maybeSingle();
-
-    if (!error && data) {
-      state.profile = data;
-      return;
-    }
-
-    // Create fallback profile if trigger didn't run
-    const fallbackName =
-      state.user.user_metadata?.display_name ||
-      (state.user.email ? state.user.email.split('@')[0] : 'Josulasok Creator');
-    const fallbackUsername =
-      fallbackName.toLowerCase().replace(/[^a-z0-9_]/g, '') +
-      '_' +
-      state.user.id.slice(0, 6);
-
-    const { data: created } = await supabaseClient
-      .from('profiles')
-      .upsert({
-        id: state.user.id,
-        display_name: fallbackName,
-        username: fallbackUsername
-      })
-      .select()
-      .single();
-
-    state.profile = created || {
-      id: state.user.id,
-      display_name: fallbackName,
-      username: fallbackUsername,
-      bio: ''
-    };
-  }
-
-  async function loadUserInteractions() {
-    if (!state.user) return;
-    const [likesRes, subsRes] = await Promise.all([
-      supabaseClient.from('video_likes').select('video_id').eq('user_id', state.user.id),
-      supabaseClient.from('subscriptions').select('channel_name').eq('subscriber_id', state.user.id)
-    ]);
-
-    state.likedVideoIds = new Set((likesRes.data || []).map((r) => r.video_id));
-    state.subscribedChannels = new Set((subsRes.data || []).map((r) => r.channel_name));
+    if (state.currentWatchVideo) updateWatchActionStates();
   }
 
   function renderUserUI() {
-    const displayName = state.profile?.display_name || state.user?.email?.split('@')[0] || 'Guest Viewer';
+    const displayName =
+      state.profile?.display_name || state.user?.email?.split('@')[0] || 'Guest Viewer';
     const initial = state.user ? getInitial(displayName) : 'J';
 
     dom.userAvatarInitial.textContent = initial;
@@ -396,25 +341,21 @@
     e.preventDefault();
     const email = dom.authEmail.value.trim();
     const password = dom.authPassword.value;
-    const displayName = dom.authDisplayName.value.trim();
+    const display_name = dom.authDisplayName.value.trim();
 
     dom.authSubmitBtn.disabled = true;
     dom.authFeedback.classList.add('hidden');
 
     try {
       if (state.authMode === 'signup') {
-        const { data, error } = await supabaseClient.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              display_name: displayName || email.split('@')[0]
-            }
-          }
+        const res = await apiRequest('/api/auth/signup', {
+          method: 'POST',
+          body: { email, password, display_name }
         });
-        if (error) throw error;
 
-        if (data.session) {
+        if (res.signedIn) {
+          await loadSession();
+          await fetchVideos();
           showToast('Account created! Welcome to Josulasok TV.');
           const next = state.pendingAction;
           closeAuthModal();
@@ -422,13 +363,17 @@
         } else {
           dom.authFeedback.className = 'auth-feedback success';
           dom.authFeedback.textContent =
-            'Account created! Please check your email inbox to confirm your address, then sign in.';
+            res.message || 'Account created! Please check your email to confirm, then sign in.';
           dom.authFeedback.classList.remove('hidden');
         }
       } else {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        await apiRequest('/api/auth/signin', {
+          method: 'POST',
+          body: { email, password }
+        });
 
+        await loadSession();
+        await fetchVideos();
         showToast('Signed in successfully!');
         const next = state.pendingAction;
         closeAuthModal();
@@ -469,29 +414,23 @@
 
   async function fetchVideos() {
     renderLoadingSkeletons();
-    const { data, error } = await supabaseClient
-      .from('videos')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error loading videos:', error);
-      showToast('Could not load videos from Supabase.', 'error');
+    try {
+      const data = await apiRequest('/api/videos');
+      state.allVideos = data.videos || [];
+      state.shorts = state.allVideos.filter((v) => v.is_short);
+      state.recommended = state.allVideos.filter((v) => !v.is_short);
+      renderHomeFeed();
+      renderNotifications();
+    } catch (err) {
+      console.error('Error loading videos:', err);
+      showToast('Could not load videos from server.', 'error');
       dom.videosGrid.innerHTML = `
         <div class="empty-state">
-          <h3>Database connection issue</h3>
-          <p>${escapeHtml(error.message)}</p>
+          <h3>Unable to load feed</h3>
+          <p>${escapeHtml(err.message)}</p>
         </div>`;
       dom.shortsGrid.innerHTML = '';
-      return;
     }
-
-    state.allVideos = data || [];
-    state.shorts = state.allVideos.filter((v) => v.is_short);
-    state.recommended = state.allVideos.filter((v) => !v.is_short);
-
-    renderHomeFeed();
-    renderNotifications();
   }
 
   function getFilteredLists() {
@@ -530,7 +469,6 @@
       dom.filterBanner.classList.add('hidden');
     }
 
-    // Render Shorts
     if (shorts.length === 0) {
       dom.shortsSection.classList.toggle('hidden', hasFilter);
       dom.shortsGrid.innerHTML = `
@@ -556,7 +494,6 @@
         .join('');
     }
 
-    // Render Recommended Videos
     if (recommended.length === 0) {
       dom.videosGrid.innerHTML = `
         <div class="empty-state">
@@ -587,7 +524,8 @@
   function renderNotifications() {
     const recent = state.allVideos.slice(0, 6);
     if (!recent.length) {
-      dom.notifList.innerHTML = '<div style="padding:16px;color:var(--text-muted);font-size:0.85rem;">No recent uploads yet.</div>';
+      dom.notifList.innerHTML =
+        '<div style="padding:16px;color:var(--text-muted);font-size:0.85rem;">No recent uploads yet.</div>';
       return;
     }
     dom.notifList.innerHTML = recent
@@ -629,12 +567,12 @@
   async function openWatchVideo(videoId, updateHash = true) {
     let video = state.allVideos.find((v) => v.id === videoId);
     if (!video) {
-      const { data } = await supabaseClient
-        .from('videos')
-        .select('*')
-        .eq('id', videoId)
-        .maybeSingle();
-      video = data;
+      try {
+        const res = await apiRequest(`/api/videos/${encodeURIComponent(videoId)}`);
+        video = res.video;
+      } catch (_e) {
+        video = null;
+      }
     }
 
     if (!video) {
@@ -644,27 +582,23 @@
     }
 
     state.currentWatchVideo = video;
-    if (updateHash) {
-      history.pushState(null, '', `#watch/${video.id}`);
-    }
+    if (updateHash) history.pushState(null, '', `#watch/${video.id}`);
 
     showView('watch');
 
-    // Load Player
     dom.mainVideoPlayer.pause();
     dom.mainVideoPlayer.poster = video.thumbnail_url || '';
     dom.mainVideoPlayer.src = video.video_url;
     dom.mainVideoPlayer.playbackRate = Number(dom.playbackRateSelect.value) || 1;
     dom.mainVideoPlayer.load();
-    dom.mainVideoPlayer.play().catch(() => {
-      // Autoplay may be blocked by browser until click
-    });
+    dom.mainVideoPlayer.play().catch(() => {});
 
-    // Metadata
     dom.watchTitle.textContent = video.title;
     dom.watchChannelName.textContent = video.channel_name || 'Josulasok TV';
     dom.watchChannelAvatar.textContent = getInitial(video.channel_name || 'J');
-    dom.watchChannelMeta.textContent = video.is_short ? 'Josulasok Shorts Creator' : 'Verified Creator Channel';
+    dom.watchChannelMeta.textContent = video.is_short
+      ? 'Josulasok Shorts Creator'
+      : 'Verified Creator Channel';
     dom.watchViewsCount.textContent = formatViews(video.views_count);
     dom.watchUploadDate.textContent = timeAgo(video.created_at);
     dom.watchCategory.textContent = video.category || 'General';
@@ -675,18 +609,15 @@
     renderUpNext(video.id);
     loadComments(video.id);
 
-    // Increment view counter safely in Supabase
     try {
-      const { data: newViews } = await supabaseClient.rpc('increment_video_views', {
-        p_video_id: video.id
+      const viewRes = await apiRequest(`/api/videos/${encodeURIComponent(video.id)}/view`, {
+        method: 'POST'
       });
-      if (typeof newViews === 'number') {
-        video.views_count = newViews;
-        dom.watchViewsCount.textContent = formatViews(newViews);
+      if (typeof viewRes.views_count === 'number') {
+        video.views_count = viewRes.views_count;
+        dom.watchViewsCount.textContent = formatViews(viewRes.views_count);
       }
-    } catch (e) {
-      console.warn('View increment skipped:', e);
-    }
+    } catch (_e) {}
   }
 
   function updateWatchActionStates() {
@@ -701,8 +632,7 @@
     dom.subscribeBtn.classList.toggle('subscribed', isSubbed);
     dom.subscribeBtn.textContent = isSubbed ? 'Subscribed' : 'Subscribe';
 
-    const isOwner = Boolean(state.user && v.user_id === state.user.id);
-    dom.deleteVideoBtn.classList.toggle('hidden', !isOwner);
+    dom.deleteVideoBtn.classList.toggle('hidden', !v.is_owner);
   }
 
   function renderUpNext(currentId) {
@@ -732,41 +662,18 @@
       return;
     }
 
-    const alreadyLiked = state.likedVideoIds.has(video.id);
-    if (alreadyLiked) {
-      state.likedVideoIds.delete(video.id);
-      video.likes_count = Math.max(0, (video.likes_count || 1) - 1);
-      updateWatchActionStates();
-      updateShortsModalLikeUI();
-
-      const { error } = await supabaseClient
-        .from('video_likes')
-        .delete()
-        .eq('video_id', video.id)
-        .eq('user_id', state.user.id);
-      if (error) {
-        state.likedVideoIds.add(video.id);
-        video.likes_count += 1;
-        showToast('Could not remove like.', 'error');
-      }
-    } else {
-      state.likedVideoIds.add(video.id);
-      video.likes_count = (video.likes_count || 0) + 1;
-      updateWatchActionStates();
-      updateShortsModalLikeUI();
-
-      const { error } = await supabaseClient.from('video_likes').insert({
-        video_id: video.id,
-        user_id: state.user.id
+    try {
+      const res = await apiRequest(`/api/videos/${encodeURIComponent(video.id)}/like`, {
+        method: 'POST'
       });
-      if (error) {
-        state.likedVideoIds.delete(video.id);
-        video.likes_count = Math.max(0, video.likes_count - 1);
-        showToast('Could not like video.', 'error');
-      }
+      if (res.liked) state.likedVideoIds.add(video.id);
+      else state.likedVideoIds.delete(video.id);
+      video.likes_count = res.likes_count;
+      updateWatchActionStates();
+      updateShortsModalLikeUI();
+    } catch (err) {
+      showToast(err.message || 'Could not update like.', 'error');
     }
-    updateWatchActionStates();
-    updateShortsModalLikeUI();
   }
 
   async function toggleSubscribe(channelName) {
@@ -776,88 +683,78 @@
       return;
     }
 
-    const isSubbed = state.subscribedChannels.has(channelName);
-    if (isSubbed) {
-      state.subscribedChannels.delete(channelName);
-      updateWatchActionStates();
-      const { error } = await supabaseClient
-        .from('subscriptions')
-        .delete()
-        .eq('subscriber_id', state.user.id)
-        .eq('channel_name', channelName);
-      if (!error) showToast(`Unsubscribed from ${channelName}`);
-    } else {
-      state.subscribedChannels.add(channelName);
-      updateWatchActionStates();
-      const { error } = await supabaseClient.from('subscriptions').insert({
-        subscriber_id: state.user.id,
-        channel_name: channelName
+    try {
+      const res = await apiRequest('/api/subscriptions', {
+        method: 'POST',
+        body: { channel_name: channelName }
       });
-      if (!error) showToast(`Subscribed to ${channelName}!`);
+      if (res.subscribed) {
+        state.subscribedChannels.add(channelName);
+        showToast(`Subscribed to ${channelName}!`);
+      } else {
+        state.subscribedChannels.delete(channelName);
+        showToast(`Unsubscribed from ${channelName}`);
+      }
+      updateWatchActionStates();
+    } catch (err) {
+      showToast(err.message || 'Could not update subscription.', 'error');
     }
   }
 
   async function deleteCurrentVideo() {
     const v = state.currentWatchVideo;
-    if (!v || !state.user || v.user_id !== state.user.id) return;
+    if (!v || !v.is_owner) return;
     if (!window.confirm(`Delete "${v.title}" permanently from Josulasok TV?`)) return;
 
-    const { error } = await supabaseClient
-      .from('videos')
-      .delete()
-      .eq('id', v.id)
-      .eq('user_id', state.user.id);
-
-    if (error) {
-      showToast('Failed to delete video: ' + error.message, 'error');
-      return;
+    try {
+      await apiRequest(`/api/videos/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
+      showToast('Video deleted.');
+      await fetchVideos();
+      goHome();
+    } catch (err) {
+      showToast('Failed to delete video: ' + err.message, 'error');
     }
-
-    showToast('Video deleted.');
-    await fetchVideos();
-    goHome();
   }
 
   // ==================== COMMENTS ====================
   async function loadComments(videoId) {
-    dom.commentsList.innerHTML = '<div style="color:var(--text-muted);font-size:0.88rem;">Loading comments...</div>';
-    const { data, error } = await supabaseClient
-      .from('comments')
-      .select('*')
-      .eq('video_id', videoId)
-      .order('created_at', { ascending: false });
+    dom.commentsList.innerHTML =
+      '<div style="color:var(--text-muted);font-size:0.88rem;">Loading comments...</div>';
+    try {
+      const data = await apiRequest(`/api/videos/${encodeURIComponent(videoId)}/comments`);
+      const comments = data.comments || [];
+      dom.commentsCount.textContent = String(comments.length);
 
-    if (error) {
-      dom.commentsList.innerHTML = '<div style="color:#fca5a5;font-size:0.88rem;">Failed to load comments.</div>';
-      return;
-    }
+      if (!comments.length) {
+        dom.commentsList.innerHTML =
+          '<div style="color:var(--text-muted);font-size:0.88rem;">No comments yet. Be the first to share your thoughts!</div>';
+        return;
+      }
 
-    const comments = data || [];
-    dom.commentsCount.textContent = String(comments.length);
-
-    if (!comments.length) {
-      dom.commentsList.innerHTML =
-        '<div style="color:var(--text-muted);font-size:0.88rem;">No comments yet. Be the first to share your thoughts!</div>';
-      return;
-    }
-
-    dom.commentsList.innerHTML = comments
-      .map((c) => {
-        const isOwn = state.user && c.user_id === state.user.id;
-        return `
+      dom.commentsList.innerHTML = comments
+        .map(
+          (c) => `
           <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
             <div class="comment-avatar">${escapeHtml(getInitial(c.author_name))}</div>
             <div class="comment-body">
               <div class="comment-header">
                 <span class="comment-author">${escapeHtml(c.author_name)}</span>
                 <span class="comment-time">${escapeHtml(timeAgo(c.created_at))}</span>
-                ${isOwn ? `<button type="button" class="comment-delete-btn" data-delete-comment="${escapeHtml(c.id)}">Delete</button>` : ''}
+                ${
+                  c.is_owner
+                    ? `<button type="button" class="comment-delete-btn" data-delete-comment="${escapeHtml(c.id)}">Delete</button>`
+                    : ''
+                }
               </div>
               <p class="comment-text">${escapeHtml(c.content)}</p>
             </div>
-          </div>`;
-      })
-      .join('');
+          </div>`
+        )
+        .join('');
+    } catch (_err) {
+      dom.commentsList.innerHTML =
+        '<div style="color:#fca5a5;font-size:0.88rem;">Failed to load comments.</div>';
+    }
   }
 
   async function handleCommentSubmit(e) {
@@ -868,42 +765,33 @@
       return;
     }
 
-    const text = dom.commentInput.value.trim();
-    if (!text) return;
+    const content = dom.commentInput.value.trim();
+    if (!content) return;
 
     dom.postCommentBtn.disabled = true;
-    const authorName =
-      state.profile?.display_name || state.user.email?.split('@')[0] || 'Josulasok User';
-
-    const { error } = await supabaseClient.from('comments').insert({
-      video_id: state.currentWatchVideo.id,
-      user_id: state.user.id,
-      author_name: authorName,
-      content: text
-    });
-
-    dom.postCommentBtn.disabled = false;
-
-    if (error) {
-      showToast('Failed to post comment: ' + error.message, 'error');
-      return;
+    try {
+      await apiRequest(`/api/videos/${encodeURIComponent(state.currentWatchVideo.id)}/comments`, {
+        method: 'POST',
+        body: { content }
+      });
+      dom.commentInput.value = '';
+      await loadComments(state.currentWatchVideo.id);
+      showToast('Comment posted!');
+    } catch (err) {
+      showToast(err.message || 'Failed to post comment.', 'error');
+    } finally {
+      dom.postCommentBtn.disabled = false;
     }
-
-    dom.commentInput.value = '';
-    await loadComments(state.currentWatchVideo.id);
-    showToast('Comment posted!');
   }
 
   async function deleteComment(commentId) {
     if (!state.user || !state.currentWatchVideo) return;
-    const { error } = await supabaseClient
-      .from('comments')
-      .delete()
-      .eq('id', commentId)
-      .eq('user_id', state.user.id);
-    if (!error) {
+    try {
+      await apiRequest(`/api/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' });
       await loadComments(state.currentWatchVideo.id);
       showToast('Comment removed.');
+    } catch (err) {
+      showToast(err.message || 'Could not remove comment.', 'error');
     }
   }
 
@@ -920,7 +808,8 @@
   }
 
   async function loadActiveShort(listOverride) {
-    const list = listOverride || (getFilteredLists().shorts.length ? getFilteredLists().shorts : state.shorts);
+    const list =
+      listOverride || (getFilteredLists().shorts.length ? getFilteredLists().shorts : state.shorts);
     const short = list[state.shortsModalIndex];
     if (!short) return;
 
@@ -936,12 +825,12 @@
     updateShortsModalLikeUI(short);
 
     try {
-      const { data: newViews } = await supabaseClient.rpc('increment_video_views', {
-        p_video_id: short.id
+      const viewRes = await apiRequest(`/api/videos/${encodeURIComponent(short.id)}/view`, {
+        method: 'POST'
       });
-      if (typeof newViews === 'number') {
-        short.views_count = newViews;
-        dom.shortsPlayerMeta.textContent = `${short.channel_name || 'Josulasok TV'} • ${formatViews(newViews)}`;
+      if (typeof viewRes.views_count === 'number') {
+        short.views_count = viewRes.views_count;
+        dom.shortsPlayerMeta.textContent = `${short.channel_name || 'Josulasok TV'} • ${formatViews(viewRes.views_count)}`;
       }
     } catch (_e) {}
   }
@@ -983,7 +872,7 @@
     const name = state.profile?.display_name || state.user.email?.split('@')[0] || 'My Channel';
     const handle = state.profile?.username || 'creator';
     const bio = state.profile?.bio || 'Welcome to my Josulasok TV channel!';
-    const myVideos = state.allVideos.filter((v) => v.user_id === state.user.id);
+    const myVideos = state.allVideos.filter((v) => v.is_owner);
     const totalViews = myVideos.reduce((acc, v) => acc + (v.views_count || 0), 0);
 
     dom.channelHeroAvatar.textContent = getInitial(name);
@@ -1031,33 +920,25 @@
     if (!display_name) return;
 
     dom.saveProfileBtn.disabled = true;
-    const { data, error } = await supabaseClient
-      .from('profiles')
-      .update({ display_name, bio })
-      .eq('id', state.user.id)
-      .select()
-      .single();
-
-    if (!error && data) {
-      state.profile = data;
-      // Keep user's uploaded videos' channel name in sync
-      await supabaseClient
-        .from('videos')
-        .update({ channel_name: display_name })
-        .eq('user_id', state.user.id);
-
+    try {
+      const res = await apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: { display_name, bio }
+      });
+      state.profile = res.profile;
       renderUserUI();
       await fetchVideos();
       if (!dom.channelView.classList.contains('hidden')) renderChannelView();
       dom.profileModal.classList.add('hidden');
       showToast('Channel profile updated!');
-    } else {
-      showToast('Could not save profile: ' + (error?.message || 'Error'), 'error');
+    } catch (err) {
+      showToast(err.message || 'Could not save profile.', 'error');
+    } finally {
+      dom.saveProfileBtn.disabled = false;
     }
-    dom.saveProfileBtn.disabled = false;
   }
 
-  // ==================== CLOUDINARY VIDEO UPLOAD ====================
+  // ==================== SECURE PROXIED VIDEO UPLOAD ====================
   function openUploadModal() {
     if (!state.user) {
       state.pendingAction = 'upload';
@@ -1098,8 +979,8 @@
     }
 
     const sizeMB = file.size / (1024 * 1024);
-    if (sizeMB > cfg.MAX_VIDEO_SIZE_MB) {
-      showToast(`Video exceeds ${cfg.MAX_VIDEO_SIZE_MB}MB limit (${sizeMB.toFixed(1)}MB).`, 'error');
+    if (sizeMB > MAX_VIDEO_SIZE_MB) {
+      showToast(`Video exceeds ${MAX_VIDEO_SIZE_MB}MB limit (${sizeMB.toFixed(1)}MB).`, 'error');
       return;
     }
 
@@ -1123,26 +1004,20 @@
         isVertical ? '• Vertical' : '• Landscape'
       }`;
 
-      // Auto-select Short if vertical & <= 60s
       const targetFormat = isVertical && dur > 0 && dur <= 60 ? 'short' : 'video';
-      const radio = dom.uploadForm.querySelector(`input[name="videoFormat"][value="${targetFormat}"]`);
+      const radio = dom.uploadForm.querySelector(
+        `input[name="videoFormat"][value="${targetFormat}"]`
+      );
       if (radio) radio.checked = true;
     };
   }
 
-  function uploadFileToCloudinary(file, resourceType, onProgress) {
+  function uploadViaSecureProxy(formData, onProgress) {
     return new Promise((resolve, reject) => {
-      const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(
-        cfg.CLOUDINARY_CLOUD_NAME
-      )}/${resourceType}/upload`;
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('upload_preset', cfg.CLOUDINARY_UPLOAD_PRESET);
-      formData.append('folder', resourceType === 'video' ? 'josulasok_tv/videos' : 'josulasok_tv/thumbnails');
-
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', endpoint, true);
+      xhr.open('POST', '/api/upload', true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-Requested-With', 'JosulasokTV');
 
       xhr.upload.onprogress = (evt) => {
         if (evt.lengthComputable && typeof onProgress === 'function') {
@@ -1156,15 +1031,14 @@
           json = JSON.parse(xhr.responseText || '{}');
         } catch (_e) {}
 
-        if (xhr.status >= 200 && xhr.status < 300 && json.secure_url) {
+        if (xhr.status >= 200 && xhr.status < 300 && json.video) {
           resolve(json);
         } else {
-          const msg = json?.error?.message || `Cloudinary upload failed (HTTP ${xhr.status}).`;
-          reject(new Error(msg));
+          reject(new Error(json.error || `Upload failed (HTTP ${xhr.status}).`));
         }
       };
 
-      xhr.onerror = () => reject(new Error('Network error while uploading to Cloudinary.'));
+      xhr.onerror = () => reject(new Error('Network error while uploading video.'));
       xhr.send(formData);
     });
   }
@@ -1186,63 +1060,35 @@
       return;
     }
 
-    const description = dom.videoDescInput.value.trim();
-    const category = dom.videoCategorySelect.value;
-    const isShort = dom.uploadForm.querySelector('input[name="videoFormat"]:checked')?.value === 'short';
+    const formData = new FormData();
+    formData.append('video', state.selectedVideoFile);
+    if (state.selectedThumbFile) {
+      formData.append('thumbnail', state.selectedThumbFile);
+    }
+    formData.append('title', title);
+    formData.append('description', dom.videoDescInput.value.trim());
+    formData.append('category', dom.videoCategorySelect.value);
+    formData.append(
+      'is_short',
+      String(dom.uploadForm.querySelector('input[name="videoFormat"]:checked')?.value === 'short')
+    );
+    formData.append('duration_seconds', String(state.selectedVideoDuration || 0));
 
     state.isUploading = true;
     dom.submitUploadBtn.disabled = true;
     dom.submitUploadBtn.textContent = 'Uploading...';
     dom.uploadProgressBox.classList.remove('hidden');
+    dom.uploadStatusLabel.textContent = 'Uploading video securely...';
 
     try {
-      // 1. Upload Video to Cloudinary
-      dom.uploadStatusLabel.textContent = 'Uploading video to Cloudinary...';
-      const videoRes = await uploadFileToCloudinary(state.selectedVideoFile, 'video', (pct) => {
-        const scaled = Math.min(85, Math.round(pct * 0.85));
-        dom.uploadProgressFill.style.width = `${scaled}%`;
-        dom.uploadPercentLabel.textContent = `${scaled}%`;
+      const res = await uploadViaSecureProxy(formData, (pct) => {
+        const displayPct = Math.min(88, Math.round(pct * 0.88));
+        dom.uploadProgressFill.style.width = `${displayPct}%`;
+        dom.uploadPercentLabel.textContent = `${displayPct}%`;
+        if (pct >= 100) {
+          dom.uploadStatusLabel.textContent = 'Processing & saving video...';
+        }
       });
-
-      // 2. Upload Custom Thumbnail (if provided) OR auto-generate from Cloudinary video
-      let thumbnailUrl = deriveCloudinaryThumbnail(videoRes.secure_url);
-      if (state.selectedThumbFile) {
-        dom.uploadStatusLabel.textContent = 'Uploading custom thumbnail...';
-        const thumbRes = await uploadFileToCloudinary(state.selectedThumbFile, 'image', (pct) => {
-          const scaled = 85 + Math.round(pct * 0.1);
-          dom.uploadProgressFill.style.width = `${scaled}%`;
-          dom.uploadPercentLabel.textContent = `${scaled}%`;
-        });
-        thumbnailUrl = thumbRes.secure_url;
-      }
-
-      // 3. Save Video Metadata in Supabase
-      dom.uploadStatusLabel.textContent = 'Saving to Supabase database...';
-      dom.uploadProgressFill.style.width = '96%';
-      dom.uploadPercentLabel.textContent = '96%';
-
-      const channelName =
-        state.profile?.display_name || state.user.email?.split('@')[0] || 'Josulasok Creator';
-      const durationSeconds = Math.round(videoRes.duration || state.selectedVideoDuration || 0);
-
-      const { data: inserted, error } = await supabaseClient
-        .from('videos')
-        .insert({
-          user_id: state.user.id,
-          channel_name: channelName,
-          title,
-          description,
-          video_url: videoRes.secure_url,
-          cloudinary_public_id: videoRes.public_id,
-          thumbnail_url: thumbnailUrl,
-          is_short: isShort,
-          duration_seconds: durationSeconds,
-          category
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
 
       dom.uploadProgressFill.style.width = '100%';
       dom.uploadPercentLabel.textContent = '100%';
@@ -1253,8 +1099,8 @@
       closeUploadModal();
       await fetchVideos();
 
-      if (inserted?.id) {
-        openWatchVideo(inserted.id);
+      if (res.video?.id) {
+        openWatchVideo(res.video.id);
       }
     } catch (err) {
       console.error('Upload failed:', err);
@@ -1268,7 +1114,6 @@
 
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
-    // Brand Home
     dom.brandHomeBtn.addEventListener('click', (e) => {
       e.preventDefault();
       state.searchQuery = '';
@@ -1280,7 +1125,6 @@
       goHome();
     });
 
-    // Desktop Search
     dom.desktopSearchForm.addEventListener('submit', (e) => {
       e.preventDefault();
       applySearch(dom.searchInput.value);
@@ -1296,7 +1140,6 @@
       applySearch('');
     });
 
-    // Mobile Search Drawer
     dom.mobileSearchToggle.addEventListener('click', () => {
       dom.mobileSearchBar.classList.toggle('hidden');
       if (!dom.mobileSearchBar.classList.contains('hidden')) {
@@ -1328,7 +1171,6 @@
       renderHomeFeed();
     });
 
-    // Category Chips
     dom.categoryChips.addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
       if (!btn) return;
@@ -1337,7 +1179,6 @@
       renderHomeFeed();
     });
 
-    // Popovers (Notifications + User Menu)
     dom.notifBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       dom.userPopover.classList.add('hidden');
@@ -1370,7 +1211,9 @@
       else if (action === 'channel') openChannelView();
       else if (action === 'edit-profile') openProfileModal();
       else if (action === 'signout') {
-        await supabaseClient.auth.signOut();
+        await apiRequest('/api/auth/signout', { method: 'POST' }).catch(() => {});
+        await loadSession();
+        await fetchVideos();
         showToast('Signed out.');
         goHome();
       }
@@ -1381,13 +1224,11 @@
       if (!e.target.closest('.user-menu-wrapper')) dom.userPopover.classList.add('hidden');
     });
 
-    // Upload Buttons
     dom.openUploadBtn.addEventListener('click', openUploadModal);
     dom.channelUploadBtn.addEventListener('click', openUploadModal);
     dom.closeUploadModal.addEventListener('click', closeUploadModal);
     dom.cancelUploadBtn.addEventListener('click', closeUploadModal);
 
-    // Shorts Grid & Heading Clicks
     dom.seeAllShortsBtn.addEventListener('click', () => openShortsPlayer(0));
     dom.shortsHeadingBtn.addEventListener('click', () => openShortsPlayer(0));
 
@@ -1406,7 +1247,6 @@
       }
     });
 
-    // Videos Grid Clicks (Home + Channel + Up Next)
     const handleVideoCardClick = (e) => {
       const card = e.target.closest('[data-video-id]');
       if (!card) return;
@@ -1426,7 +1266,6 @@
       }
     });
 
-    // Watch View Controls
     dom.watchBackBtn.addEventListener('click', goHome);
     dom.channelBackBtn.addEventListener('click', goHome);
 
@@ -1467,7 +1306,6 @@
       if (del) deleteComment(del.dataset.deleteComment);
     });
 
-    // Shorts Modal Controls
     dom.closeShortsModal.addEventListener('click', closeShortsPlayer);
     dom.shortsPrevBtn.addEventListener('click', () => stepShorts(-1));
     dom.shortsNextBtn.addEventListener('click', () => stepShorts(1));
@@ -1489,7 +1327,6 @@
       copyShareLink(list[state.shortsModalIndex]?.id);
     });
 
-    // Keyboard & Touch Swipe for Shorts Modal
     document.addEventListener('keydown', (e) => {
       if (dom.shortsModal.classList.contains('hidden')) return;
       if (e.key === 'Escape') closeShortsPlayer();
@@ -1519,11 +1356,12 @@
       { passive: true }
     );
 
-    // Channel Tabs & Profile Modal
     document.querySelectorAll('.channel-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         state.channelTab = tab.dataset.tab;
-        document.querySelectorAll('.channel-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        document
+          .querySelectorAll('.channel-tab')
+          .forEach((t) => t.classList.toggle('active', t === tab));
         renderChannelView();
       });
     });
@@ -1533,7 +1371,6 @@
     dom.cancelProfileBtn.addEventListener('click', () => dom.profileModal.classList.add('hidden'));
     dom.profileForm.addEventListener('submit', handleProfileSave);
 
-    // Upload Dropzone & File Inputs
     dom.selectVideoBtn.addEventListener('click', () => dom.videoFileInput.click());
     dom.changeVideoBtn.addEventListener('click', () => dom.videoFileInput.click());
     dom.videoFileInput.addEventListener('change', (e) => {
@@ -1570,14 +1407,12 @@
 
     dom.uploadForm.addEventListener('submit', handleUploadSubmit);
 
-    // Auth Modal Controls
     dom.closeAuthModal.addEventListener('click', closeAuthModal);
     document.querySelectorAll('.auth-tab').forEach((tab) => {
       tab.addEventListener('click', () => openAuthModal(tab.dataset.authMode));
     });
     dom.authForm.addEventListener('submit', handleAuthSubmit);
 
-    // Close modals when clicking backdrop
     [dom.uploadModal, dom.authModal, dom.profileModal].forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -1588,15 +1423,12 @@
       });
     });
 
-    // Hash Routing (Deep Links to #watch/<id> or #channel)
     window.addEventListener('hashchange', handleHashRoute);
   }
 
   function applySearch(query) {
     state.searchQuery = query;
-    if (dom.homeView.classList.contains('hidden')) {
-      showView('home');
-    }
+    if (dom.homeView.classList.contains('hidden')) showView('home');
     renderHomeFeed();
   }
 
@@ -1634,11 +1466,10 @@
   // ==================== BOOTSTRAP ====================
   async function init() {
     bindEvents();
-    await initAuth();
+    await loadSession();
     await fetchVideos();
     handleHashRoute();
   }
 
   init();
 })();
-

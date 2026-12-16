@@ -859,3 +859,4 @@ server.listen(CONFIG.PORT, () => {
   console.log(`Josulasok TV Secure Server running at http://localhost:${CONFIG.PORT}`);
   console.log('Database & Cloudinary credentials are isolated server-side (.env).');
 });
+
