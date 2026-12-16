@@ -1469,9 +1469,47 @@
     }
   }
 
+  // ==================== EMAIL CONFIRMATION CALLBACK HANDLING ====================
+  async function handleConfirmationRedirect() {
+    // 1. Fallback: handle #access_token=...&refresh_token=... callback
+    if (window.location.hash && window.location.hash.includes('access_token=')) {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const access_token = hashParams.get('access_token');
+      const refresh_token = hashParams.get('refresh_token');
+      history.replaceState(null, '', window.location.pathname);
+
+      if (access_token && refresh_token) {
+        try {
+          await apiRequest('/api/auth/callback', {
+            method: 'POST',
+            body: { access_token, refresh_token }
+          });
+          showToast('Email confirmed! Welcome to Josulasok TV.');
+        } catch (err) {
+          showToast(err.message || 'Could not complete email confirmation.', 'error');
+        }
+      }
+      return;
+    }
+
+    // 2. Primary: handle /auth/confirm -> /?confirmed=1 or /?confirm_error=...
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('confirmed') === '1') {
+      history.replaceState(null, '', window.location.pathname);
+      showToast('Email confirmed! Welcome to Josulasok TV — you are now signed in.');
+    } else if (params.get('confirm_error')) {
+      history.replaceState(null, '', window.location.pathname);
+      openAuthModal(
+        'signin',
+        'That confirmation link is invalid or has expired. Please sign in or create your account again.'
+      );
+    }
+  }
+
   // ==================== BOOTSTRAP ====================
   async function init() {
     bindEvents();
+    await handleConfirmationRedirect();
     await loadSession();
     await fetchVideos();
     handleHashRoute();

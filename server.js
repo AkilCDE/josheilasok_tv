@@ -43,6 +43,7 @@ loadEnvFile();
 
 const CONFIG = {
   PORT: Number(process.env.PORT) || 5179,
+  SITE_URL: (process.env.SITE_URL || '').replace(/\/$/, ''),
   SUPABASE_URL: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
   SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY || '',
@@ -111,6 +112,21 @@ function getClientIp(req) {
 
 function isSecureRequest(req) {
   return process.env.NODE_ENV === 'production' || req.headers['x-forwarded-proto'] === 'https';
+}
+
+function getPublicOrigin(req) {
+  if (CONFIG.SITE_URL) return CONFIG.SITE_URL;
+  const proto = isSecureRequest(req) ? 'https' : 'http';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${CONFIG.PORT}`;
+  return `${proto}://${host}`;
+}
+
+function redirect(res, location, extraCookies = null) {
+  setSecurityHeaders(res, true);
+  if (extraCookies) res.setHeader('Set-Cookie', extraCookies);
+  res.statusCode = 302;
+  res.setHeader('Location', location);
+  res.end();
 }
 
 function setSecurityHeaders(res, isApi = false) {
@@ -459,7 +475,8 @@ async function handleApi(req, res, pathname) {
         return sendJson(res, 400, { error: 'Enter a valid email and a password of at least 6 characters.' });
       }
 
-      const data = await sbAuth('signup', {
+      const publicOrigin = getPublicOrigin(req);
+      const data = await sbAuth(`signup?redirect_to=${encodeURIComponent(publicOrigin)}`, {
         method: 'POST',
         body: {
           email: cleanEmail,
@@ -511,6 +528,22 @@ async function handleApi(req, res, pathname) {
         sbAuth('logout', { method: 'POST', bearer: cookies.jtv_at }).catch(() => {});
       }
       res.setHeader('Set-Cookie', buildClearAuthCookies(req));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/auth/callback' && method === 'POST') {
+      const { access_token, refresh_token } = await readJsonBody(req);
+      const cleanAt = String(access_token || '').trim();
+      const cleanRt = String(refresh_token || '').trim();
+      if (!cleanAt || !cleanRt) {
+        return sendJson(res, 400, { error: 'Invalid confirmation session.' });
+      }
+      // Verify the access token server-side with Supabase Auth before trusting it
+      const user = await sbAuth('user', { method: 'GET', bearer: cleanAt });
+      if (!user || !user.id) {
+        return sendJson(res, 401, { error: 'Email confirmation token is invalid or expired.' });
+      }
+      res.setHeader('Set-Cookie', buildAuthCookies(req, cleanAt, cleanRt));
       return sendJson(res, 200, { ok: true });
     }
 
@@ -842,12 +875,42 @@ function serveStatic(res, pathname) {
   });
 }
 
+// ==================== 7B. EMAIL CONFIRMATION HANDLER (/auth/confirm) ====================
+const ALLOWED_VERIFY_TYPES = new Set(['signup', 'email', 'magiclink', 'recovery', 'invite', 'email_change']);
+
+async function handleEmailConfirm(req, res, urlObj) {
+  const tokenHash = (urlObj.searchParams.get('token_hash') || '').trim();
+  const rawType = (urlObj.searchParams.get('type') || 'signup').trim().toLowerCase();
+  const verifyType = ALLOWED_VERIFY_TYPES.has(rawType) ? rawType : 'signup';
+
+  if (!tokenHash) {
+    return redirect(res, '/?confirm_error=invalid');
+  }
+
+  try {
+    const data = await sbAuth('verify', {
+      method: 'POST',
+      body: { token_hash: tokenHash, type: verifyType }
+    });
+
+    if (data?.access_token && data?.refresh_token) {
+      return redirect(res, '/?confirmed=1', buildAuthCookies(req, data.access_token, data.refresh_token));
+    }
+    return redirect(res, '/?confirmed=1');
+  } catch (err) {
+    console.error('[Email Confirm Error]:', err.message);
+    return redirect(res, '/?confirm_error=expired');
+  }
+}
+
 // ==================== 8. START SERVER ====================
 const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = urlObj.pathname;
 
-  if (pathname.startsWith('/api/')) {
+  if (pathname === '/auth/confirm' && req.method.toUpperCase() === 'GET') {
+    handleEmailConfirm(req, res, urlObj);
+  } else if (pathname.startsWith('/api/')) {
     handleApi(req, res, pathname);
   } else {
     serveStatic(res, pathname);

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirm your Josulasok TV account</title>
+</head>
+<body style="margin:0;padding:0;background-color:#061c0f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f2fbf5;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#061c0f;padding:36px 14px;">
+    <tr>
+      <td align="center">
+        <!-- Main Email Card -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#0e301c;border:1px solid #21633b;border-radius:18px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+
+          <!-- Top Brand Banner -->
+          <tr>
+            <td align="center" style="background-color:#092514;padding:28px 24px;border-bottom:1px solid #1c5432;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="middle" style="padding-right:10px;">
+                    <div style="width:36px;height:28px;background-color:#25e066;border-radius:8px;text-align:center;line-height:28px;color:#062110;font-size:15px;font-weight:900;">&#9654;</div>
+                  </td>
+                  <td valign="middle">
+                    <span style="font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Josulasok</span>
+                    <span style="display:inline-block;margin-left:5px;background-color:#25e066;color:#062110;font-size:14px;font-weight:800;padding:3px 8px;border-radius:6px;vertical-align:middle;">TV</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:34px 30px 28px 30px;">
+              <h1 style="margin:0 0 14px 0;font-size:22px;font-weight:800;color:#ffffff;line-height:1.3;">
+                Welcome to Josulasok TV!
+              </h1>
+              <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#c2decb;">
+                Thanks for creating your channel on <strong style="color:#ffffff;">Josulasok TV</strong>. Confirm your email address below to activate your account, upload videos &amp; Shorts, like, subscribe, and join the comments.
+              </p>
+
+              <!-- Primary Green CTA Button (points directly to your Render domain /auth/confirm) -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:26px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup"
+                       target="_blank"
+                       style="display:inline-block;background-color:#25e066;color:#062110;font-size:16px;font-weight:800;text-decoration:none;padding:14px 32px;border-radius:12px;">
+                      Confirm My Email
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Feature Highlight Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#143f25;border:1px solid #21633b;border-radius:12px;margin:20px 0;">
+                <tr>
+                  <td style="padding:16px 18px;font-size:13px;line-height:1.6;color:#b2d4bd;">
+                    <strong style="color:#25e066;display:block;margin-bottom:4px;">Once confirmed, you can:</strong>
+                    &bull; Upload full videos &amp; vertical Shorts directly to your channel<br />
+                    &bull; Customize your creator profile &amp; manage your uploads<br />
+                    &bull; Like videos, subscribe to channels, and post comments
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Fallback Link -->
+              <p style="margin:20px 0 6px 0;font-size:12px;color:#8cb39a;">
+                If the button doesn&rsquo;t work, copy and paste this link into your browser:
+              </p>
+              <p style="margin:0;font-size:12px;line-height:1.5;word-break:break-all;">
+                <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup" style="color:#25e066;text-decoration:underline;">
+                  {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=signup
+                </a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="background-color:#082012;padding:18px 24px;border-top:1px solid #18472a;">
+              <p style="margin:0 0 4px 0;font-size:12px;color:#7aa188;">
+                You received this email because someone signed up for a <strong style="color:#c2decb;">Josulasok TV</strong> account with this address.
+              </p>
+              <p style="margin:0;font-size:11px;color:#5c846a;">
+                If you didn&rsquo;t request this, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+
